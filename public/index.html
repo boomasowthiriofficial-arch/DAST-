@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Authenticated DAST Scanner</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --success: #22c55e;
+            --error: #ef4444;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 2.5rem;
+            border-radius: 1rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            width: 100%;
+            max-width: 450px;
+            border: 1px solid var(--border);
+        }
+
+        h1 {
+            font-size: 1.875rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-align: center;
+            background: linear-gradient(to right, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            text-align: center;
+            color: var(--text-muted);
+            margin-bottom: 2rem;
+            font-size: 0.875rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+            color: var(--text-muted);
+        }
+
+        input {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            background-color: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--text);
+            font-size: 1rem;
+            transition: all 0.2s;
+            box-sizing: border-box;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+        }
+
+        button {
+            width: 100%;
+            padding: 0.75rem;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            margin-top: 1rem;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        #status {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            display: none;
+            line-height: 1.5;
+        }
+
+        .status-info { background: rgba(99, 102, 241, 0.1); color: #818cf8; border: 1px solid rgba(99, 102, 241, 0.2); }
+        .status-success { background: rgba(34, 197, 94, 0.1); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.2); }
+        .status-error { background: rgba(239, 68, 68, 0.1); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.2); }
+
+        .loader {
+            display: inline-block;
+            width: 1rem;
+            height: 1rem;
+            border: 2px solid currentColor;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 1s linear infinite;
+            margin-right: 0.5rem;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>DAST Shield</h1>
+        <p class="subtitle">Enter target details to start an authenticated security scan</p>
+        
+        <div class="form-group">
+            <label for="targetUrl">Target URL</label>
+            <input type="url" id="targetUrl" placeholder="https://app.example.com" required>
+        </div>
+
+        <div class="form-group">
+            <label for="loginUrl">Login URL (if different)</label>
+            <input type="url" id="loginUrl" placeholder="https://app.example.com/login">
+        </div>
+
+        <div class="form-group">
+            <label for="username">Username / ID</label>
+            <input type="text" id="username" placeholder="admin_user">
+        </div>
+
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" placeholder="••••••••">
+        </div>
+
+        <button id="scanBtn">Launch Security Scan</button>
+
+        <div id="status"></div>
+    </div>
+
+    <script>
+        const scanBtn = document.getElementById('scanBtn');
+        const statusDiv = document.getElementById('status');
+
+        function updateStatus(message, type) {
+            statusDiv.style.display = 'block';
+            statusDiv.className = `status-${type}`;
+            statusDiv.innerHTML = message;
+        }
+
+        scanBtn.addEventListener('click', async () => {
+            const data = {
+                targetUrl: document.getElementById('targetUrl').value,
+                loginUrl: document.getElementById('loginUrl').value,
+                username: document.getElementById('username').value,
+                password: document.getElementById('password').value
+            };
+
+            if (!data.targetUrl) {
+                updateStatus('Target URL is required', 'error');
+                return;
+            }
+
+            scanBtn.disabled = true;
+            updateStatus('<div class="loader"></div> Initializing pipeline and authenticating...', 'info');
+
+            try {
+                const response = await fetch('/start-scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    updateStatus(`<strong>Scan Successful!</strong><br>Found ${result.alertCount || 0} alerts. <br><a href="${result.reportUrl}" target="_blank" style="color: inherit; text-decoration: underline;">View Full Report</a>`, 'success');
+                } else {
+                    updateStatus(`Scan Failed: ${result.error}`, 'error');
+                }
+            } catch (err) {
+                updateStatus(`Network Error: ${err.message}`, 'error');
+            } finally {
+                scanBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
